@@ -1,0 +1,73 @@
+# IDE
+.idea/
+.run/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Java
+target/
+
+# Node
+node_modules/
+
+# vscode
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg/
+*.egg
+
+
+# 虚拟环境
+venv/
+ENV/
+env/
+.venv/
+
+# 日志
+*.log
+logs/
+
+# 临时文件
+tmp/
+upload/
+uploadTemp/
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# 测试
+.pytest_cache/
+.coverage
+htmlcov/file_temp/
+file_temp/
+backend/ggip/BOOT-INF/
+docs/
+
+# 运行时附件数据
+data/

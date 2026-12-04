@@ -1,0 +1,16 @@
+{
+  "name": "weyon-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "weyon 前端工程（Monorepo）",
+  "scripts": {
+    "dev": "pnpm --filter weyon-web dev",
+    "build": "pnpm --filter weyon-web build:prod",
+    "build:stage": "pnpm --filter weyon-web build:stage",
+    "preview": "pnpm --filter weyon-web preview"
+  },
+  "engines": {
+    "node": ">=16.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}

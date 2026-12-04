@@ -1,0 +1,68 @@
+package com.weyon.system.service;
+
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import com.weyon.system.domain.SysNotice;
+import com.weyon.system.domain.SysNoticeRead;
+import com.weyon.system.mapper.SysNoticeReadMapper;
+
+/**
+ * 公告已读记录 服务层实现
+ *
+ * @author weyon
+ */
+@Service
+public class SysNoticeReadService{
+    @Autowired
+    private SysNoticeReadMapper noticeReadMapper;
+
+    /**
+     * 标记已读
+     */
+    public void markRead(Long noticeId, Long userId){
+        SysNoticeRead record = new SysNoticeRead();
+        record.setNoticeId(noticeId);
+        record.setUserId(userId);
+        noticeReadMapper.insertNoticeRead(record);
+    }
+
+    /**
+     * 查询某用户未读公告数量
+     */
+    public int selectUnreadCount(Long userId){
+        return noticeReadMapper.selectUnreadCount(userId);
+    }
+
+    /**
+     * 查询公告列表并标记当前用户已读状态
+     */
+    public List<SysNotice> selectNoticeListWithReadStatus(Long userId, int limit){
+        return noticeReadMapper.selectNoticeListWithReadStatus(userId, limit);
+    }
+
+    /**
+     * 批量标记已读
+     */
+    public void markReadBatch(Long userId, Long[] noticeIds){
+        if (noticeIds == null || noticeIds.length == 0){
+            return;
+        }
+        noticeReadMapper.insertNoticeReadBatch(userId, noticeIds);
+    }
+
+    /**
+     * 查询已阅读某公告的用户列表
+     */
+    public List<Map<String, Object>> selectReadUsersByNoticeId(Long noticeId, String searchValue){
+        return noticeReadMapper.selectReadUsersByNoticeId(noticeId, searchValue);
+    }
+
+    /**
+     * 删除公告时清理对应已读记录
+     */
+    public void deleteByNoticeIds(Long[] noticeIds){
+        noticeReadMapper.deleteByNoticeIds(noticeIds);
+    }
+}

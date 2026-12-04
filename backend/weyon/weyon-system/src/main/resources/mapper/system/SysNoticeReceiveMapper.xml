@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.weyon.system.mapper.SysNoticeReceiveMapper">
+
+    <!-- 批量新增接收对象 -->
+    <insert id="insertBatch">
+        insert into sys_notice_receive (notice_id, target_id) values
+        <foreach collection="targetIds" item="targetId" separator=",">
+            (#{noticeId}, #{targetId})
+        </foreach>
+    </insert>
+
+    <!-- 删除某公告的接收对象 -->
+    <delete id="deleteByNoticeId">
+        delete from sys_notice_receive where notice_id = #{noticeId}
+    </delete>
+
+    <!-- 批量删除公告的接收对象 -->
+    <delete id="deleteByNoticeIds">
+        delete from sys_notice_receive where notice_id in
+        <foreach collection="noticeIds" item="noticeId" open="(" separator="," close=")">
+            #{noticeId}
+        </foreach>
+    </delete>
+
+    <!-- 查询某公告的接收对象ID列表 -->
+    <select id="selectTargetIdsByNoticeId" resultType="java.lang.Long">
+        select target_id from sys_notice_receive where notice_id = #{noticeId}
+    </select>
+
+    <!-- 查询某公告的接收对象信息（含名称，用于回显） -->
+    <select id="selectTargetsByNoticeId" resultType="java.util.Map">
+        <choose>
+            <when test="scope == 'ROLE'">
+                select r.role_id as targetId, r.role_name as targetName
+                from sys_notice_receive nr
+                inner join sys_role r on r.role_id = nr.target_id and r.del_flag = '0'
+                where nr.notice_id = #{noticeId}
+            </when>
+            <when test="scope == 'DEPT'">
+                select d.dept_id as targetId, d.dept_name as targetName
+                from sys_notice_receive nr
+                inner join sys_dept d on d.dept_id = nr.target_id
+                where nr.notice_id = #{noticeId}
+            </when>
+            <when test="scope == 'USER'">
+                select u.user_id as targetId, u.nick_name as targetName, d.dept_name as deptName
+                from sys_notice_receive nr
+                inner join sys_user u on u.user_id = nr.target_id and u.del_flag = '0'
+                left join sys_dept d on d.dept_id = u.dept_id
+                where nr.notice_id = #{noticeId}
+            </when>
+            <otherwise>
+                select 1 as targetId, '' as targetName where 1 = 0
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>
