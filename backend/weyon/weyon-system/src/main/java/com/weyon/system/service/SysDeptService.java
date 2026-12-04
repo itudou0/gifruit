@@ -3,22 +3,18 @@ package com.weyon.system.service;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.weyon.common.annotation.DataScope;
 import com.weyon.common.constant.UserConstants;
 import com.weyon.common.core.domain.TreeSelect;
 import com.weyon.common.core.domain.entity.SysDept;
-import com.weyon.common.core.domain.entity.SysRole;
 import com.weyon.common.core.text.Convert;
 import com.weyon.common.exception.ServiceException;
-import com.weyon.common.utils.SecurityUtils;
 import com.weyon.common.utils.StringUtils;
-import com.weyon.common.utils.spring.SpringUtils;
 import com.weyon.system.mapper.SysDeptMapper;
-import com.weyon.system.mapper.SysRoleMapper;
 
 /**
  * 部门管理 服务实现
@@ -30,16 +26,12 @@ public class SysDeptService{
     @Autowired
     private SysDeptMapper deptMapper;
 
-    @Autowired
-    private SysRoleMapper roleMapper;
-
     /**
      * 查询部门管理数据
      * 
      * @param dept 部门信息
      * @return 部门信息集合
      */
-    @DataScope(deptAlias = "d")
     public List<SysDept> selectDeptList(SysDept dept){
         return deptMapper.selectDeptList(dept);
     }
@@ -51,7 +43,7 @@ public class SysDeptService{
      * @return 部门树信息集合
      */
     public List<TreeSelect> selectDeptTreeList(SysDept dept){
-        List<SysDept> depts = SpringUtils.getAopProxy(this).selectDeptList(dept);
+        List<SysDept> depts = selectDeptList(dept);
         return buildDeptTreeSelect(depts);
     }
 
@@ -86,17 +78,6 @@ public class SysDeptService{
     public List<TreeSelect> buildDeptTreeSelect(List<SysDept> depts){
         List<SysDept> deptTrees = buildDeptTree(depts);
         return deptTrees.stream().map(TreeSelect::new).collect(Collectors.toList());
-    }
-
-    /**
-     * 根据角色ID查询部门树信息
-     * 
-     * @param roleId 角色ID
-     * @return 选中部门列表
-     */
-    public List<Long> selectDeptListByRoleId(Long roleId){
-        SysRole role = roleMapper.selectRoleById(roleId);
-        return deptMapper.selectDeptListByRoleId(roleId, role.isDeptCheckStrictly());
     }
 
     /**
@@ -154,22 +135,6 @@ public class SysDeptService{
             return UserConstants.NOT_UNIQUE;
         }
         return UserConstants.UNIQUE;
-    }
-
-    /**
-     * 校验部门是否有数据权限
-     * 
-     * @param deptId 部门id
-     */
-    public void checkDeptDataScope(Long deptId){
-        if (!SecurityUtils.isAdmin() && StringUtils.isNotNull(deptId)){
-            SysDept dept = new SysDept();
-            dept.setDeptId(deptId);
-            List<SysDept> depts = SpringUtils.getAopProxy(this).selectDeptList(dept);
-            if (StringUtils.isEmpty(depts)){
-                throw new ServiceException("没有权限访问部门数据！");
-            }
-        }
     }
 
     /**

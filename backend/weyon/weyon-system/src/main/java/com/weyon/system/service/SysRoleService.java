@@ -3,24 +3,22 @@ package com.weyon.system.service;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.weyon.common.annotation.DataScope;
 import com.weyon.common.constant.UserConstants;
 import com.weyon.common.core.domain.entity.SysRole;
+import com.weyon.common.core.domain.entity.SysUser;
 import com.weyon.common.exception.ServiceException;
-import com.weyon.common.utils.SecurityUtils;
 import com.weyon.common.utils.StringUtils;
-import com.weyon.common.utils.spring.SpringUtils;
-import com.weyon.system.domain.SysRoleDept;
 import com.weyon.system.domain.SysRoleMenu;
 import com.weyon.system.domain.SysUserRole;
-import com.weyon.system.mapper.SysRoleDeptMapper;
 import com.weyon.system.mapper.SysRoleMapper;
 import com.weyon.system.mapper.SysRoleMenuMapper;
+import com.weyon.system.mapper.SysUserMapper;
 import com.weyon.system.mapper.SysUserRoleMapper;
 
 /**
@@ -40,7 +38,7 @@ public class SysRoleService{
     private SysUserRoleMapper userRoleMapper;
 
     @Autowired
-    private SysRoleDeptMapper roleDeptMapper;
+    private SysUserMapper userMapper;
 
     /**
      * 根据条件分页查询角色数据
@@ -48,7 +46,6 @@ public class SysRoleService{
      * @param role 角色信息
      * @return 角色数据集合信息
      */
-    @DataScope(deptAlias = "d")
     public List<SysRole> selectRoleList(SysRole role){
         return roleMapper.selectRoleList(role);
     }
@@ -96,7 +93,7 @@ public class SysRoleService{
      * @return 角色列表
      */
     public List<SysRole> selectRoleAll(){
-        return SpringUtils.getAopProxy(this).selectRoleList(new SysRole());
+        return selectRoleList(new SysRole());
     }
 
     /**
@@ -161,24 +158,6 @@ public class SysRoleService{
     }
 
     /**
-     * 校验角色是否有数据权限
-     * 
-     * @param roleIds 角色id
-     */
-    public void checkRoleDataScope(Long... roleIds){
-        if (!SecurityUtils.isAdmin()){
-            for (Long roleId : roleIds){
-                SysRole role = new SysRole();
-                role.setRoleId(roleId);
-                List<SysRole> roles = SpringUtils.getAopProxy(this).selectRoleList(role);
-                if (StringUtils.isEmpty(roles)){
-                    throw new ServiceException("没有权限访问角色数据！");
-                }
-            }
-        }
-    }
-
-    /**
      * 通过角色ID查询角色使用数量
      * 
      * @param roleId 角色ID
@@ -223,23 +202,7 @@ public class SysRoleService{
      * @return 结果
      */
     public int updateRoleStatus(SysRole role){
-        return roleMapper.updateRole(role);
-    }
-
-    /**
-     * 修改数据权限信息
-     * 
-     * @param role 角色信息
-     * @return 结果
-     */
-    @Transactional
-    public int authDataScope(SysRole role){
-        // 修改角色信息
-        roleMapper.updateRole(role);
-        // 删除角色与部门关联
-        roleDeptMapper.deleteRoleDeptByRoleId(role.getRoleId());
-        // 新增角色和部门信息（数据权限）
-        return insertRoleDept(role);
+        return roleMapper.updateRoleStatus(role);
     }
 
     /**
@@ -263,26 +226,6 @@ public class SysRoleService{
         return rows;
     }
 
-    /**
-     * 新增角色部门信息(数据权限)
-     *
-     * @param role 角色对象
-     */
-    public int insertRoleDept(SysRole role){
-        int rows = 1;
-        // 新增角色与部门（数据权限）管理
-        List<SysRoleDept> list = new ArrayList<SysRoleDept>();
-        for (Long deptId : role.getDeptIds()){
-            SysRoleDept rd = new SysRoleDept();
-            rd.setRoleId(role.getRoleId());
-            rd.setDeptId(deptId);
-            list.add(rd);
-        }
-        if (list.size() > 0){
-            rows = roleDeptMapper.batchRoleDept(list);
-        }
-        return rows;
-    }
 
     /**
      * 通过角色ID删除角色
@@ -294,8 +237,6 @@ public class SysRoleService{
     public int deleteRoleById(Long roleId){
         // 删除角色与菜单关联
         roleMenuMapper.deleteRoleMenuByRoleId(roleId);
-        // 删除角色与部门关联
-        roleDeptMapper.deleteRoleDeptByRoleId(roleId);
         return roleMapper.deleteRoleById(roleId);
     }
 
@@ -309,7 +250,6 @@ public class SysRoleService{
     public int deleteRoleByIds(Long[] roleIds){
         for (Long roleId : roleIds){
             checkRoleAllowed(new SysRole(roleId));
-            checkRoleDataScope(roleId);
             SysRole role = selectRoleById(roleId);
             if (countUserRoleByRoleId(roleId) > 0){
                 throw new ServiceException(String.format("%1$s已分配,不能删除", role.getRoleName()));
@@ -317,8 +257,6 @@ public class SysRoleService{
         }
         // 删除角色与菜单关联
         roleMenuMapper.deleteRoleMenu(roleIds);
-        // 删除角色与部门关联
-        roleDeptMapper.deleteRoleDept(roleIds);
         return roleMapper.deleteRoleByIds(roleIds);
     }
 
@@ -351,9 +289,19 @@ public class SysRoleService{
      * @return 结果
      */
     public int insertAuthUsers(Long roleId, Long[] userIds){
-        // 新增用户与角色管理
+        SysRole role = roleId == null ? null : roleMapper.selectRoleById(roleId);
+        if (role == null || !"0".equals(role.getDelFlag())){
+            throw new ServiceException("角色不存在或已删除");
+        }
+        if (userIds == null || userIds.length == 0){
+            throw new ServiceException("请选择需要分配角色的用户");
+        }
         List<SysUserRole> list = new ArrayList<SysUserRole>();
         for (Long userId : userIds){
+            SysUser user = userId == null ? null : userMapper.selectUserById(userId);
+            if (user == null || !"0".equals(user.getDelFlag())){
+                throw new ServiceException("用户不存在或已删除");
+            }
             SysUserRole ur = new SysUserRole();
             ur.setUserId(userId);
             ur.setRoleId(roleId);

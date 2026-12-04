@@ -61,7 +61,6 @@ public class SysDeptController extends BaseController{
     @PreAuthorize("@ss.hasPermi('system:dept:query')")
     @GetMapping(value = "/{deptId}")
     public AjaxResult getInfo(@PathVariable Long deptId){
-        deptService.checkDeptDataScope(deptId);
         return success(deptService.selectDeptById(deptId));
     }
 
@@ -87,7 +86,6 @@ public class SysDeptController extends BaseController{
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody SysDept dept){
         Long deptId = dept.getDeptId();
-        deptService.checkDeptDataScope(deptId);
         if (!deptService.checkDeptNameUnique(dept)){
             return error("修改部门'" + dept.getDeptName() + "'失败，部门名称已存在");
         } else if (dept.getParentId().equals(deptId)) {
@@ -125,7 +123,6 @@ public class SysDeptController extends BaseController{
         if (deptService.checkDeptExistUser(deptId)){
             return warn("部门存在用户,不允许删除");
         }
-        deptService.checkDeptDataScope(deptId);
         return toAjax(deptService.deleteDeptById(deptId));
     }
 }

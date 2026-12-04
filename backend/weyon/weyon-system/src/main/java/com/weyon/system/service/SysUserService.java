@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
-import com.weyon.common.annotation.DataScope;
 import com.weyon.common.constant.UserConstants;
 import com.weyon.common.core.domain.entity.SysRole;
 import com.weyon.common.core.domain.entity.SysUser;
@@ -19,7 +18,6 @@ import com.weyon.common.exception.ServiceException;
 import com.weyon.common.utils.SecurityUtils;
 import com.weyon.common.utils.StringUtils;
 import com.weyon.common.utils.bean.BeanValidators;
-import com.weyon.common.utils.spring.SpringUtils;
 import com.weyon.system.domain.SysPost;
 import com.weyon.system.domain.SysUserPost;
 import com.weyon.system.domain.SysUserRole;
@@ -68,7 +66,6 @@ public class SysUserService{
      * @param user 用户信息
      * @return 用户信息集合信息
      */
-    @DataScope(deptAlias = "d", userAlias = "u")
     public List<SysUser> selectUserList(SysUser user){
         return userMapper.selectUserList(user);
     }
@@ -79,7 +76,6 @@ public class SysUserService{
      * @param user 用户信息
      * @return 用户信息集合信息
      */
-    @DataScope(deptAlias = "d", userAlias = "u")
     public List<SysUser> selectAllocatedList(SysUser user){
         return userMapper.selectAllocatedList(user);
     }
@@ -90,7 +86,6 @@ public class SysUserService{
      * @param user 用户信息
      * @return 用户信息集合信息
      */
-    @DataScope(deptAlias = "d", userAlias = "u")
     public List<SysUser> selectUnallocatedList(SysUser user){
         return userMapper.selectUnallocatedList(user);
     }
@@ -200,22 +195,6 @@ public class SysUserService{
     }
 
     /**
-     * 校验用户是否有数据权限
-     * 
-     * @param userId 用户id
-     */
-    public void checkUserDataScope(Long userId){
-        if (!SecurityUtils.isAdmin()){
-            SysUser user = new SysUser();
-            user.setUserId(userId);
-            List<SysUser> users = SpringUtils.getAopProxy(this).selectUserList(user);
-            if (StringUtils.isEmpty(users)){
-                throw new ServiceException("没有权限访问用户数据！");
-            }
-        }
-    }
-
-    /**
      * 新增保存用户信息
      * 
      * @param user 用户信息
@@ -223,6 +202,8 @@ public class SysUserService{
      */
     @Transactional
     public int insertUser(SysUser user){
+        checkDeptExists(user.getDeptId());
+        checkRoleIds(user.getRoleIds());
         // 新增用户信息
         int rows = userMapper.insertUser(user);
         // 新增用户岗位关联
@@ -251,6 +232,9 @@ public class SysUserService{
     @Transactional
     public int updateUser(SysUser user){
         Long userId = user.getUserId();
+        checkUserExists(userId);
+        checkDeptExists(user.getDeptId());
+        checkRoleIds(user.getRoleIds());
         // 删除用户与角色关联
         userRoleMapper.deleteUserRoleByUserId(userId);
         // 新增用户与角色管理
@@ -270,8 +254,35 @@ public class SysUserService{
      */
     @Transactional
     public void insertUserAuth(Long userId, Long[] roleIds){
+        checkUserExists(userId);
+        checkRoleIds(roleIds);
         userRoleMapper.deleteUserRoleByUserId(userId);
         insertUserRole(userId, roleIds);
+    }
+
+    private void checkUserExists(Long userId){
+        SysUser user = userId == null ? null : userMapper.selectUserById(userId);
+        if (user == null || !"0".equals(user.getDelFlag())){
+            throw new ServiceException("用户不存在或已删除：" + userId);
+        }
+    }
+
+    private void checkRoleIds(Long[] roleIds){
+        if (roleIds == null){
+            return;
+        }
+        for (Long roleId : roleIds){
+            SysRole role = roleId == null ? null : roleMapper.selectRoleById(roleId);
+            if (role == null || !"0".equals(role.getDelFlag())){
+                throw new ServiceException("角色不存在或已删除：" + roleId);
+            }
+        }
+    }
+
+    private void checkDeptExists(Long deptId){
+        if (deptId != null && deptId != 0 && deptService.selectDeptById(deptId) == null){
+            throw new ServiceException("部门不存在或已删除：" + deptId);
+        }
     }
 
     /**
@@ -340,7 +351,7 @@ public class SysUserService{
 
     /**
      * 新增用户角色信息
-     * 
+     *
      * @param user 用户对象
      */
     public void insertUserRole(SysUser user){
@@ -412,7 +423,6 @@ public class SysUserService{
     public int deleteUserByIds(Long[] userIds){
         for (Long userId : userIds){
             checkUserAllowed(new SysUser(userId));
-            checkUserDataScope(userId);
         }
         // 删除用户与角色关联
         userRoleMapper.deleteUserRole(userIds);
@@ -443,7 +453,7 @@ public class SysUserService{
                 SysUser u = userMapper.selectUserByUserName(user.getUserName());
                 if (StringUtils.isNull(u)){
                     BeanValidators.validateWithException(validator, user);
-                    deptService.checkDeptDataScope(user.getDeptId());
+                    checkDeptExists(user.getDeptId());
                     String password = configService.selectConfigByKey("sys.user.initPassword");
                     user.setPassword(SecurityUtils.encryptPassword(password));
                     user.setCreateBy(operName);
@@ -453,8 +463,6 @@ public class SysUserService{
                 } else if (isUpdateSupport) {
                     BeanValidators.validateWithException(validator, user);
                     checkUserAllowed(u);
-                    checkUserDataScope(u.getUserId());
-                    deptService.checkDeptDataScope(user.getDeptId());
                     user.setUserId(u.getUserId());
                     user.setDeptId(u.getDeptId());
                     user.setUpdateBy(operName);

@@ -97,7 +97,6 @@ public class SysUserController extends BaseController{
     public AjaxResult getInfo(@PathVariable(value = "userId", required = false) Long userId){
         AjaxResult ajax = AjaxResult.success();
         if (StringUtils.isNotNull(userId)){
-            userService.checkUserDataScope(userId);
             SysUser sysUser = userService.selectUserById(userId);
             ajax.put(AjaxResult.DATA_TAG, sysUser);
             ajax.put("postIds", postService.selectPostListByUserId(userId));
@@ -116,8 +115,6 @@ public class SysUserController extends BaseController{
     @Log(title = "用户管理", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@Validated @RequestBody SysUser user){
-        deptService.checkDeptDataScope(user.getDeptId());
-        roleService.checkRoleDataScope(user.getRoleIds());
         if (!userService.checkUserNameUnique(user)){
             return error("新增用户'" + user.getUserName() + "'失败，登录账号已存在");
         } else if (StringUtils.isNotEmpty(user.getPhonenumber()) && !userService.checkPhoneUnique(user)) {
@@ -138,9 +135,6 @@ public class SysUserController extends BaseController{
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody SysUser user){
         userService.checkUserAllowed(user);
-        userService.checkUserDataScope(user.getUserId());
-        deptService.checkDeptDataScope(user.getDeptId());
-        roleService.checkRoleDataScope(user.getRoleIds());
         if (!userService.checkUserNameUnique(user)){
             return error("修改用户'" + user.getUserName() + "'失败，登录账号已存在");
         } else if (StringUtils.isNotEmpty(user.getPhonenumber()) && !userService.checkPhoneUnique(user)) {
@@ -173,7 +167,6 @@ public class SysUserController extends BaseController{
     @PutMapping("/resetPwd")
     public AjaxResult resetPwd(@RequestBody SysUser user){
         userService.checkUserAllowed(user);
-        userService.checkUserDataScope(user.getUserId());
         user.setPassword(SecurityUtils.encryptPassword(user.getPassword()));
         user.setUpdateBy(getUsername());
         return toAjax(userService.resetPwd(user));
@@ -187,7 +180,6 @@ public class SysUserController extends BaseController{
     @PutMapping("/changeStatus")
     public AjaxResult changeStatus(@RequestBody SysUser user){
         userService.checkUserAllowed(user);
-        userService.checkUserDataScope(user.getUserId());
         user.setUpdateBy(getUsername());
         return toAjax(userService.updateUserStatus(user));
     }
@@ -213,8 +205,6 @@ public class SysUserController extends BaseController{
     @Log(title = "用户管理", businessType = BusinessType.GRANT)
     @PutMapping("/authRole")
     public AjaxResult insertAuthRole(Long userId, Long[] roleIds){
-        userService.checkUserDataScope(userId);
-        roleService.checkRoleDataScope(roleIds);
         userService.insertUserAuth(userId, roleIds);
         return success();
     }

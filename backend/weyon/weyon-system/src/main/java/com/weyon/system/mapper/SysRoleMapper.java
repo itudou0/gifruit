@@ -81,6 +81,11 @@ public interface SysRoleMapper{
     public int updateRole(SysRole role);
 
     /**
+     * 仅修改角色状态和审计信息
+     */
+    public int updateRoleStatus(SysRole role);
+
+    /**
      * 新增角色信息
      * 
      * @param role 角色信息
